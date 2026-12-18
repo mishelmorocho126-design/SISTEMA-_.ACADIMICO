@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora de ahorro por estudiante</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: 28px 16px;
+            font-family: Arial, sans-serif;
+            background: #f2f5f9;
+            color: #243247;
+        }
+        main {
+            max-width: 1050px;
+            margin: auto;
+            background: white;
+            padding: 28px;
+            border-radius: 14px;
+            box-shadow: 0 5px 22px rgba(20, 40, 70, .08);
+        }
+        h1 { margin-top: 0; color: #173b67; }
+        .intro { color: #58677a; line-height: 1.5; }
+        .student {
+            display: grid;
+            grid-template-columns: 1.5fr 1fr 1fr auto;
+            gap: 12px;
+            align-items: end;
+            padding: 16px;
+            margin: 14px 0;
+            background: #f7f9fc;
+            border: 1px solid #dce4ef;
+            border-radius: 10px;
+        }
+        label { display: block; font-weight: bold; font-size: 14px; }
+        input, select {
+            width: 100%;
+            margin-top: 7px;
+            padding: 11px;
+            border: 1px solid #c8d2df;
+            border-radius: 7px;
+            font-size: 15px;
+            background: white;
+        }
+        button {
+            border: 0;
+            border-radius: 8px;
+            padding: 12px 16px;
+            font-size: 15px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .add { background: #e6effb; color: #174d85; }
+        .remove { background: #fdeaea; color: #a12a2a; padding: 10px 12px; }
+        .submit { background: #1767ad; color: white; margin-top: 16px; }
+        .messages { padding: 12px 16px; border-radius: 8px; margin: 16px 0; }
+        .errors { background: #fff0f0; color: #9a2525; }
+        .results { overflow-x: auto; margin-top: 28px; }
+        table { width: 100%; border-collapse: collapse; min-width: 760px; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #e1e7ef; }
+        th { background: #173b67; color: white; }
+        tr:nth-child(even) td { background: #f7f9fc; }
+        .note { font-size: 13px; color: #64748b; margin-top: 18px; }
+        @media (max-width: 720px) {
+            main { padding: 20px 15px; }
+            .student { grid-template-columns: 1fr; }
+            .remove { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+<main>
+    <h1>Calculadora de ahorro por estudiante</h1>
+    <p class="intro">
+        Ingrese los datos de cada estudiante para calcular el interés obtenido
+        y el valor total de su ahorro según el plazo seleccionado.
+    </p>
+
+    {% if errores %}
+    <div class="messages errors">
+        <strong>Revise los siguientes datos:</strong>
+        <ul>
+            {% for error in errores %}<li>{{ error }}</li>{% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
+    <form method="POST" action="/">
+        <div id="estudiantes">
+            <div class="student">
+                <div>
+                    <label>Nombre del estudiante
+                        <input type="text" name="nombre[]" placeholder="Nombre completo" required>
+                    </label>
+                </div>
+                <div>
+                    <label>Capital a ahorrar ($)
+                        <input type="number" name="capital[]" min="0.01" step="0.01" placeholder="Ej. 1000" required>
+                    </label>
+                </div>
+                <div>
+                    <label>Plazo
+                        <select name="plazo[]" required>
+                            <option value="">Seleccione</option>
+                            <option value="6">6 meses</option>
+                            <option value="12">12 meses</option>
+                            <option value="24">24 meses</option>
+                            <option value="36">36 meses</option>
+                        </select>
+                    </label>
+                </div>
+                <button type="button" class="remove" onclick="eliminarEstudiante(this)" aria-label="Eliminar estudiante">Eliminar</button>
+            </div>
+        </div>
+
+        <button type="button" class="add" onclick="agregarEstudiante()">+ Agregar otro estudiante</button>
+        <br>
+        <button type="submit" class="submit">Calcular resultados</button>
+    </form>
+
+    {% if resultados %}
+    <section class="results">
+        <h2>Resultados de los estudiantes</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Estudiante</th>
+                    <th>Capital ($)</th>
+                    <th>Plazo</th>
+                    <th>Tasa</th>
+                    <th>Interés ($)</th>
+                    <th>Total ($)</th>
+                    <th>Estado</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in resultados %}
+                <tr>
+                    <td>{{ r.nombre }}</td>
+                    <td>{{ r.capital }}</td>
+                    <td>{{ r.plazo }}{% if r.plazo != "No válido" %} meses{% endif %}</td>
+                    <td>{{ r.tasa }}</td>
+                    <td>{{ r.interes }}</td>
+                    <td>{{ r.total }}</td>
+                    <td>{{ r.estado }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </section>
+    {% endif %}
+
+    <p class="note">
+        Tasas utilizadas: 6 meses = 1,2%; 12 meses = 1,5%; 24 meses = 1,7%;
+        36 meses = 1,8%. Fórmula: interés = capital × (tasa / 100) × plazo.
+    </p>
+</main>
+
+<script>
+function agregarEstudiante() {
+    const contenedor = document.getElementById("estudiantes");
+    const fila = document.createElement("div");
+    fila.className = "student";
+    fila.innerHTML = `
+        <div>
+            <label>Nombre del estudiante
+                <input type="text" name="nombre[]" placeholder="Nombre completo" required>
+            </label>
+        </div>
+        <div>
+            <label>Capital a ahorrar ($)
+                <input type="number" name="capital[]" min="0.01" step="0.01" placeholder="Ej. 1000" required>
+            </label>
+        </div>
+        <div>
+            <label>Plazo
+                <select name="plazo[]" required>
+                    <option value="">Seleccione</option>
+                    <option value="6">6 meses</option>
+                    <option value="12">12 meses</option>
+                    <option value="24">24 meses</option>
+                    <option value="36">36 meses</option>
+                </select>
+            </label>
+        </div>
+        <button type="button" class="remove" onclick="eliminarEstudiante(this)">Eliminar</button>
+    `;
+    contenedor.appendChild(fila);
+}
+function eliminarEstudiante(boton) {
+    const contenedor = document.getElementById("estudiantes");
+    if (contenedor.children.length > 1) {
+        boton.closest(".student").remove();
+    } else {
+        alert("Debe ingresar al menos un estudiante.");
+    }
+}
+</script>
+</body>
+</html>
